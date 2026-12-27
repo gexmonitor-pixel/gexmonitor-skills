@@ -24,8 +24,9 @@ npx skills add gexmonitor-pixel/gexmonitor-skills --skill gexmonitor
 
 ```bash
 claude mcp add --transport http --scope user gexmonitor https://gexmonitor.com/api/mcp
-claude mcp login gexmonitor
 ```
+
+Then start `claude`, run `/mcp`, select `gexmonitor`, and choose **Authenticate** to complete browser OAuth 2.1 sign-in.
 
 **Hermes Agent** (`~/.hermes/config.yaml`, Streamable HTTP + OAuth 2.1):
 

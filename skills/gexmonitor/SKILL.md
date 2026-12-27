@@ -39,7 +39,7 @@ Invoke GEX Monitor when the user asks about:
 2. **Missing Connection**: If not connected, inform the user that GEX Monitor Remote MCP is accessible at:
    `https://gexmonitor.com/api/mcp`
    and provide the matching setup command:
-   - **Claude Code**: `claude mcp add --transport http --scope user gexmonitor https://gexmonitor.com/api/mcp` then `claude mcp login gexmonitor` (must include `"type": "http"` in `~/.claude.json`).
+   - **Claude Code**: `claude mcp add --transport http --scope user gexmonitor https://gexmonitor.com/api/mcp`, then run `/mcp` inside Claude Code and authenticate `gexmonitor` (must include `"type": "http"` in `~/.claude.json`).
    - **Hermes Agent**: `hermes mcp add gexmonitor --url https://gexmonitor.com/api/mcp --auth oauth` then `hermes mcp login gexmonitor` (`~/.hermes/config.yaml` under `mcp_servers`).
    - **One-click installer**: `npx gexmonitor-connect` (supports Google Antigravity, Cursor, OpenAI Codex, OpenCode, Claude Code, and Hermes Agent).
 3. **Authentication**: Identity is handled via the remote server's OAuth 2.1 / dynamic client registration flow.
