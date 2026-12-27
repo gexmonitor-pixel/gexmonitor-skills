@@ -18,17 +18,21 @@ Comprehensive analysis of an asset's complete options, perpetual futures, and on
    └── Compare Options OI vs. Futures OI weight and perpetual positioning regime
 4. get_liquidation_structure
    └── Map estimated futures liquidation hotspots and observed forced liquidation totals
-5. get_hl_smart_money
+5. get_major_order_walls
+   └── Map 6-source resting bid/ask order book walls (Perp + Spot + Hyperliquid)
+6. get_orderflow_cvd
+   └── Check active taker delta and aggressor bias (buy_dominant / sell_dominant / balanced)
+7. get_hl_smart_money
    └── Inspect Hyperliquid smart-money net exposure, 24h net delta, and real on-chain liq walls
-6. get_volatility_snapshot (optional/when vol pricing matters)
+8. get_volatility_snapshot (optional/when vol pricing matters)
    └── Assess IV percentile, RV, VRP, 25d/10d Skew
-7. get_options_flow / get_whale_activity (conditional: when checking active flow catalysts)
+9. get_options_flow / get_whale_activity (conditional: when checking active flow catalysts)
    └── Inspect taker options aggression and institutional block prints
 ```
 
 ### Synthesis Guide
+- Run **4D Confluence**: check whether Options Call/Put Walls (`get_gamma_snapshot`), estimated futures liquidation hotspots (`get_liquidation_structure`) / real Hyperliquid walls (`get_hl_smart_money`), and 6-source resting major order walls (`get_major_order_walls`) cluster in the same price bands, then confirm with active taker flow (`get_orderflow_cvd`).
 - Check whether options dealer positioning (Positive vs. Negative Gamma) reinforces or dampens perpetual futures leverage risk.
-- Compare Options Call/Put Walls (`get_gamma_snapshot`) against estimated futures liquidation hotspots (`get_liquidation_structure`) and real Hyperliquid liquidation walls (`get_hl_smart_money`): overlapping levels create high-sensitivity confluence zones.
 - Check whether perpetual price action is driven by `long_build_up` / `short_build_up` vs. `short_covering` / `long_unwinding` (`get_cross_market_oi`).
 - Identify the primary invalidation level (typically Gamma Flip, closest major Wall, or dominant liquidation boundary).
 
@@ -117,9 +121,11 @@ Evaluate a proposed trading structure against live market quotes and prevailing 
    └── Locate where the strategy's strikes sit relative to the Gamma Flip and Walls
 2. get_volatility_snapshot
    └── Check IV percentile and VRP to assess whether options pricing favors debit or credit structures
-3. get_gamma_snapshot (optional/contextual)
+3. get_option_contract (when inspecting exact legs or far-OTM strikes)
+   └── Fetch exact dual-denomination quotes, mark IV, Greeks, OI, and resolution_status (up to 8 legs)
+4. get_gamma_snapshot (optional/contextual)
    └── Confirm dealer hedging dynamics around the strategy strikes
-4. analyze_option_strategy
+5. analyze_option_strategy
    └── Compute exact bid/ask entry cost, maximum profit/loss, breakevens, Greeks, and scenario payoffs
 ```
 

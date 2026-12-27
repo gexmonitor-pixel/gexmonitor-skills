@@ -1,6 +1,6 @@
 ---
 name: gexmonitor
-description: Use GEX Monitor for cross-market crypto derivatives research covering both Options (BTC/ETH/SOL snapshots, Gamma/GEX, volatility, options flow, whale activity, expiry attribution, daily observations, strategy analysis) and Perpetual Futures / On-Chain (four-venue futures OI & funding, Hyperliquid smart money & real liquidation walls, estimated liquidation hotspots & forced liquidations, cross-market options vs. futures OI).
+description: Use GEX Monitor for cross-market crypto derivatives research covering Options (BTC/ETH/SOL snapshots, Gamma/GEX, volatility, options flow, whale activity, expiry attribution, exact contract lookup, daily observations, strategy analysis) and Perpetual Futures / On-Chain (four-venue futures OI & funding, CVD orderflow, 6-source major order walls, Hyperliquid smart money & real liquidation walls, estimated liquidation hotspots & forced liquidations, cross-market options vs. futures OI).
 ---
 
 # GEX Monitor
@@ -28,6 +28,9 @@ Invoke GEX Monitor when the user asks about:
 - Hyperliquid on-chain smart money net exposure, whale position events, and real on-chain liquidation walls
 - Estimated futures liquidation hotspots, max long/short pain levels, and recent observed forced liquidations
 - Cross-market leverage ratios comparing Options OI vs. Futures OI and perpetual positioning regimes
+- Perpetual futures CVD (Cumulative Volume Delta) aggressive buy/sell orderflow bias
+- Cross-market 6-source resting major order walls (Binance/OKX/Bybit Perp, Binance/Coinbase Spot, Hyperliquid on-chain)
+- Exact single-leg or multi-leg option contract quotes and Greeks (up to 8 legs)
 
 **Do NOT** invoke GEX Monitor for general cryptocurrency price queries, basic spot conversions, meme coins, or unrelated technical topics.
 
@@ -50,9 +53,9 @@ Invoke GEX Monitor when the user asks about:
 
 ## Research Tool Surface
 
-GEX Monitor exposes **13 canonical Research Tools** across 4 domains (9 Options + 4 Futures / Cross-Market). Do not invent additional tools or parameters:
+GEX Monitor exposes **16 canonical Research Tools** across 4 domains (10 Options & Strategy + 6 Futures, Orderflow & On-Chain). Do not invent additional tools or parameters:
 
-### Options & Strategy Tools (9)
+### Options & Strategy Tools (10)
 
 | Tool | Purpose | Primary Inputs |
 | :--- | :--- | :--- |
@@ -64,13 +67,16 @@ GEX Monitor exposes **13 canonical Research Tools** across 4 domains (9 Options 
 | `get_expiry_attribution` | Per-expiry Gamma attribution & maturity weight | `asset`: `"BTC"` \| `"ETH"` \| `"SOL"` |
 | `get_daily_observation` | Editorial morning brief & publication snapshot | `asset`: `"BTC"` \| `"ETH"`, `locale`: `"en"` \| `"zh-CN"` \| `"zh-TW"` |
 | `compare_market_structure`| Neutral side-by-side BTC vs. ETH comparison | `assets`: `["BTC", "ETH"]` |
+| `get_option_contract` | Exact single/multi-leg option contract quotes & Greeks (up to 8 legs) | `asset`, `expiry`, `strike`, `option_type`, `contracts`? |
 | `analyze_option_strategy` | Deterministic strategy quote payoff & Greeks | `asset`, `expiry`, `strategy_type`, `legs`, `user_target_price`? |
 
-### Perpetual Futures, Liquidation & On-Chain Tools (4)
+### Perpetual Futures, Orderflow, Liquidation & On-Chain Tools (6)
 
 | Tool | Purpose | Primary Inputs |
 | :--- | :--- | :--- |
 | `get_futures_market_stats` | Four-venue aggregated OI, weighted funding, retail L/S & history | `coin`?: string (`"BTC"`), `include_history`?: boolean, `range`?: `"24h"` \| `"7d"` \| `"30d"` |
+| `get_orderflow_cvd` | Taker CVD delta, buy/sell ratio & aggressor bias | `symbol` (`"BTCUSDT"`), `exchange`?: `"binance"`, `interval`?: `"15m"` \| `"1h"` \| `"4h"` \| `"1d"`, `window_bars`?: 1–48 |
+| `get_major_order_walls` | 6-source resting bid/ask major order walls & coverage | `symbol` (`"BTCUSDT"`), `side`?: `"all"` \| `"bid"` \| `"ask"`, `top_n`?: 1–20 |
 | `get_hl_smart_money` | Hyperliquid smart-money net exposure, events & Top 30 real liq walls | `coin`?: string (`"BTC"`), `scope`?: `"all"` \| `"smart"`, `include_events`?: boolean, `events_limit`?: 1–50, `min_notional`?: number, `include_walls`?: boolean |
 | `get_liquidation_structure` | Top 20 estimated liquidation hotspots & observed forced liquidations | `symbol`?: string (`"BTCUSDT"`), `interval`?: `"15m"` \| `"1h"` \| `"4h"` \| `"1d"`, `range`?: `"24h"` \| `"3d"` \| `"7d"` \| `"30d"` |
 | `get_cross_market_oi` | Options OI vs. Futures OI ratio & perpetual derivatives regime | `asset`?: `"BTC"` \| `"ETH"` \| `"SOL"`, `range`?: `"latest"` \| `"30d"` |
@@ -91,11 +97,15 @@ Always select the smallest sufficient tool set for the user's inquiry:
 - *"Which expiry controls the market?"* → `get_expiry_attribution`
 - *"Show me today's full market brief"* → `get_daily_observation`
 - *"How is BTC structure different from ETH?"* → `compare_market_structure`
-- *"Analyze a BTC 95k/105k bull call spread"* → `analyze_option_strategy`
+- *"Look up the exact quote and Greeks for a specific option contract"* → `get_option_contract`
+- *"Analyze a BTC 95k/105k bull call spread"* → `analyze_option_strategy` (+ `get_option_contract` if checking exact legs)
 - *"How crowded are futures funding rates and OI?"* → `get_futures_market_stats`
+- *"Is active taker flow buying or selling right now (CVD)?"* → `get_orderflow_cvd`
+- *"Where are the largest resting bid/ask order walls across exchanges?"* → `get_major_order_walls`
 - *"What is Hyperliquid smart money doing / where are their liquidation walls?"* → `get_hl_smart_money`
 - *"Where are the main futures liquidation clusters / recent forced liquidations?"* → `get_liquidation_structure`
 - *"Compare options OI vs. futures OI leverage"* → `get_cross_market_oi`
+- *"4D confluence: Gamma walls + liquidation walls + major order walls + CVD"* → `get_gamma_snapshot` + `get_liquidation_structure` + `get_major_order_walls` + `get_orderflow_cvd`
 
 For multi-step and cross-market inquiries, follow the structured sequences documented in [references/workflows.md](references/workflows.md).
 

@@ -1,6 +1,6 @@
 # GEX Monitor Research Tools Reference
 
-GEX Monitor publishes **13 canonical Research Tools** via its Remote MCP server across four domains: 9 Options & Strategy tools and 4 Perpetual Futures, Liquidation & On-Chain Smart Money tools.
+GEX Monitor publishes **16 canonical Research Tools** via its Remote MCP server across four domains: 10 Options & Strategy tools and 6 Perpetual Futures, Orderflow, Liquidation & On-Chain Smart Money tools.
 
 > [!NOTE]
 > MCP tool schema is authoritative at runtime. Tool execution is strictly read-only and analytical. No trade execution capabilities exist.
@@ -465,3 +465,102 @@ Bridges the options domain (`get_market_snapshot`, `get_gamma_snapshot`) and the
 
 ### Interpretation Caveats
 A higher Options/Futures OI ratio increases the likelihood that dealer options hedging (Gamma/Vanna/Charm) meaningfully influences spot behavior relative to pure perpetual leverage flows.
+
+---
+
+## 14. `get_orderflow_cvd`
+
+### Purpose
+Measures active taker buying vs. selling pressure in perpetual futures via Cumulative Volume Delta (CVD) over a bounded rolling window, allowing agents to distinguish aggressive opening flow from passive liquidations or stalled price moves.
+
+### Inputs
+```json
+{
+  "symbol": "BTCUSDT",   // Optional: "BTCUSDT" | "ETHUSDT" | "SOLUSDT" (accepts "BTC"/"ETH"/"SOL"; default: "BTCUSDT")
+  "exchange": "binance", // Optional venue (default: "binance")
+  "interval": "1h",      // Optional: "15m" | "1h" | "4h" | "1d" (default: "1h")
+  "window_bars": 24      // Optional integer 1–48 (default: 24)
+}
+```
+
+### Outputs
+- `delta_usdt`: Net taker delta (buy minus sell) across the active continuous window.
+- `buy_notional_usdt`, `sell_notional_usdt`, `buy_ratio`: Aggressive buy/sell notional totals and buy share when provided by the upstream feed (strictly `null` when unavailable — never zero-filled).
+- `cvd_end`: Ending cumulative volume delta level.
+- `aggressor_bias`: `"buy_dominant"` | `"sell_dominant"` | `"balanced"`.
+- Compact recent summary points.
+
+### Typical User Questions
+- "Is BTC active CVD orderflow showing aggressive buying or selling?"
+- "Are sellers actively hitting bids while OI rises, or is this passive unwinding?"
+
+### Relation to Other Tools
+Pairs directly with `get_futures_market_stats` (stock leverage: OI & funding) and `get_major_order_walls` (resting liquidity) to separate active aggressor flow from passive positioning.
+
+### Interpretation Caveats
+If the upstream stream restarts mid-window, only the latest continuous segment is aggregated and `meta.availability` is marked `partial`. Never fabricate missing buy/sell splits.
+
+---
+
+## 15. `get_major_order_walls`
+
+### Purpose
+Returns ranked resting bid and ask major order walls aggregated across **6 live sources** (Binance/OKX/Bybit Perp + Binance/Coinbase Spot + Hyperliquid on-chain) for BTC, ETH, and SOL.
+
+### Inputs
+```json
+{
+  "symbol": "BTCUSDT", // Optional: "BTCUSDT" | "ETHUSDT" | "SOLUSDT" (accepts "BTC"/"ETH"/"SOL"; default: "BTCUSDT")
+  "side": "all",       // Optional: "all" | "bid" | "ask" (default: "all")
+  "top_n": 10          // Optional integer 1–20 per side (default: 10)
+}
+```
+
+### Outputs
+- Ranked `ask_walls` and `bid_walls`: price, USD notional, source exchange / market type, and percentage distance from spot.
+- Nearest strong support / resistance summary.
+- `sources_coverage` and `missing_sources`: Explicit per-venue availability across the 6 order-book sources.
+
+### Typical User Questions
+- "Where are the largest resting BTC bid and ask walls across major exchanges?"
+- "Do the 6-source major order walls line up with the options Call/Put Wall or liquidation clusters?"
+
+### Relation to Other Tools
+Core pillar of the **4D Confluence** workflow: combine with `get_gamma_snapshot` (dealer hedging walls), `get_liquidation_structure` / `get_hl_smart_money` (liquidation walls), and `get_orderflow_cvd` (active taker pressure).
+
+### Interpretation Caveats
+Resting order book walls can be pulled before execution. Treat overlapping walls as sensitivity zones, never guaranteed fills or immutable support/resistance.
+
+---
+
+## 16. `get_option_contract`
+
+### Purpose
+Performs exact single-leg or multi-leg option contract lookup (never clamped to an ATM strike window) returning dual-denomination live quotes, implied volatility, Greeks, OI, and 24h volume.
+
+### Inputs
+```json
+{
+  "asset": "BTC",          // "BTC" | "ETH" | "SOL" (required)
+  "expiry": "30OCT26",     // ISO or Deribit expiry format (required)
+  "strike": 95000,         // Target strike price (required)
+  "option_type": "call",   // "call" | "put" (required)
+  "contracts": []          // Optional batch array of up to 8 legs
+}
+```
+
+### Outputs
+- Exact canonical instrument name.
+- Dual-denomination quotes (`bid`, `ask`, `mark` in both `*_asset` and `*_usd` fields).
+- `mark_iv`, Greeks (`delta`, `gamma`, `vega`, `theta`), `oi`, and 24h volume.
+- `resolution_status`: `"CONTRACT_FOUND"` | `"QUOTE_UNAVAILABLE"` | `"CONTRACT_NOT_LISTED"` | `"CONTRACT_LOOKUP_FAILED"`.
+
+### Typical User Questions
+- "Look up the exact live quote and Greeks for BTC 30OCT26 95000 Call."
+- "Check bid/ask and IV for these 4 option legs before modeling a spread."
+
+### Relation to Other Tools
+Supplies exact live contract inputs directly ahead of `analyze_option_strategy` when evaluating far-OTM or multi-leg structures.
+
+### Interpretation Caveats
+Always inspect `resolution_status`; never substitute estimated prices when a contract returns `QUOTE_UNAVAILABLE` or `CONTRACT_NOT_LISTED`.

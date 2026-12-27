@@ -74,11 +74,12 @@ When synthesizing research outputs from tool data, agents must strictly follow t
 2. **Walls & Liquidation Clusters Are Sensitivity Areas, Not Guaranteed Support/Resistance**  
    Call Walls, Put Walls, estimated liquidation hotspots, and on-chain liquidation walls mark zones where dealer hedging or forced liquidations accelerate. They represent pivot zones and sensitivity areas, never guaranteed floors or ceilings.
 
-3. **Separate Estimated Liquidations from Real On-Chain Walls and Realized Forced Liquidations**  
+3. **Separate Estimated Liquidations, Real On-Chain Walls, Realized Forced Liquidations, and Resting Order Walls**  
    - `get_liquidation_structure.hotspots` uses an OI/leverage estimation model (`estimated_oi_leverage_v1`, unit `relative_intensity`).
    - `get_hl_smart_money.liquidation_walls` reflects real Hyperliquid clearinghouse liquidation prices from tracked wallets.
-   - `get_liquidation_structure.recent_liquidations` reflects realized forced liquidation prints.  
-   Never blend these three categories as if they were identical measurements.
+   - `get_liquidation_structure.recent_liquidations` reflects realized forced liquidation prints.
+   - `get_major_order_walls` reflects resting limit order book liquidity across 6 exchanges (can be pulled prior to fill).  
+   Never blend these four categories as if they were identical measurements.
 
 4. **Volume Does Not Equal Trade Direction; High Activity Does Not Imply Directional Conviction**  
    Surges in options turnover or futures OI frequently reflect delta-neutral hedging, basis trades, calendar rolls, or spread legs rather than pure directional speculation. Cross-reference trade aggressor side, funding bias, and OI changes.

@@ -45,3 +45,6 @@ A concise, professional glossary of options Greeks, Gamma market structure, perp
 - **Real On-Chain Liquidation Wall**: Verifiable clearinghouse liquidation price cluster derived from live tracked Hyperliquid whale wallets (`get_hl_smart_money`).
 - **Observed Forced Liquidations**: Realized forced-liquidation trade prints streamed from futures exchanges (`recent_liquidations`).
 - **Hyperliquid Smart Money Net Exposure**: Aggregated `long_notional - short_notional` across tracked high-tier on-chain wallets, along with 24h net delta and ±5%/±10% liquidation proximity.
+- **CVD (Cumulative Volume Delta)**: Running net sum of active taker buy notional minus active taker sell notional over a continuous window (`get_orderflow_cvd`), used to identify `buy_dominant`, `sell_dominant`, or `balanced` aggressor flow.
+- **Major Order Walls (6-Source)**: Large resting bid and ask limit orders aggregated across Binance/OKX/Bybit perpetuals, Binance/Coinbase spot, and Hyperliquid on-chain liquidity (`get_major_order_walls`).
+- **Exact Option Contract Lookup**: Direct resolution of a specific `(asset, expiry, strike, option_type)` instrument returning live dual-denomination quotes, Greeks, and `resolution_status` (`get_option_contract`).
