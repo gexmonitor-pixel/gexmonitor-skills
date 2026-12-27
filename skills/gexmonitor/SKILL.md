@@ -1,11 +1,11 @@
 ---
 name: gexmonitor
-description: Use GEX Monitor for crypto derivatives and options market-structure research, including BTC/ETH/SOL market snapshots, Gamma/GEX, volatility, options flow, whale activity, expiry attribution, daily observations, market-structure comparisons, and option-strategy analysis.
+description: Use GEX Monitor for cross-market crypto derivatives research covering both Options (BTC/ETH/SOL snapshots, Gamma/GEX, volatility, options flow, whale activity, expiry attribution, daily observations, strategy analysis) and Perpetual Futures / On-Chain (four-venue futures OI & funding, Hyperliquid smart money & real liquidation walls, estimated liquidation hotspots & forced liquidations, cross-market options vs. futures OI).
 ---
 
 # GEX Monitor
 
-GEX Monitor provides authenticated live crypto options and derivatives market-structure research through its Remote MCP server.
+GEX Monitor provides authenticated live crypto options, perpetual futures, and Hyperliquid on-chain market-structure research through its Remote MCP server.
 
 Canonical endpoint:
 `https://gexmonitor.com/api/mcp`
@@ -17,19 +17,17 @@ The Skill does not contain market data itself. Always use the live MCP tools whe
 ## When to Use
 
 Invoke GEX Monitor when the user asks about:
-- BTC / ETH / SOL options and derivatives structure
-- Gamma Exposure (GEX) and Net GEX regimes
-- Gamma Flip levels and distance metrics
-- Call Wall and Put Wall locations and concentrations
+- BTC / ETH / SOL options and perpetual futures market structure
+- Gamma Exposure (GEX), Net GEX regimes, Gamma Flip levels, and Call/Put Walls
 - Dealer hedging dynamics and positioning shifts
-- Implied Volatility (IV), Realized Volatility (RV), and Volatility Risk Premium (VRP)
-- Volatility term structure and 25-delta / 10-delta Skew (RR25)
-- Options flow volume, turnover, and buy/sell aggression breakdown
-- Whale activity, large block trades, and smart-money Open Interest (OI) actions
-- Expiry attribution, structural maturity weight, and roll/pin risks
-- Daily editorial market observations and publication snapshots
-- Cross-asset market structure comparisons between BTC and ETH
-- Option strategy economics, Greek exposure, and payoff scenarios
+- Implied Volatility (IV), Realized Volatility (RV), VRP, term structure, and 25d/10d Skew
+- Options flow volume, turnover, buy/sell aggression, whale block trades, and OI actions
+- Expiry attribution, structural maturity weight, roll/pin risks, and option strategy economics
+- Daily editorial market observations and cross-asset BTC vs. ETH comparisons
+- Perpetual futures aggregated Open Interest (OI), weighted funding rates, and retail long/short ratios across Binance, Bybit, OKX, and Hyperliquid
+- Hyperliquid on-chain smart money net exposure, whale position events, and real on-chain liquidation walls
+- Estimated futures liquidation hotspots, max long/short pain levels, and recent observed forced liquidations
+- Cross-market leverage ratios comparing Options OI vs. Futures OI and perpetual positioning regimes
 
 **Do NOT** invoke GEX Monitor for general cryptocurrency price queries, basic spot conversions, meme coins, or unrelated technical topics.
 
@@ -40,8 +38,11 @@ Invoke GEX Monitor when the user asks about:
 1. **Active Connection**: If the host agent already has access to the GEX Monitor MCP tools, execute them directly.
 2. **Missing Connection**: If not connected, inform the user that GEX Monitor Remote MCP is accessible at:
    `https://gexmonitor.com/api/mcp`
-   and guide them to use their agent's native Remote MCP integration flow.
-3. **Authentication**: Identity is handled via the remote server's OAuth 2.0 / dynamic client registration flow.
+   and provide the matching setup command:
+   - **Claude Code**: `claude mcp add --transport http --scope user gexmonitor https://gexmonitor.com/api/mcp` then `claude mcp login gexmonitor` (must include `"type": "http"` in `~/.claude.json`).
+   - **Hermes Agent**: `hermes mcp add gexmonitor --url https://gexmonitor.com/api/mcp --auth oauth` then `hermes mcp login gexmonitor` (`~/.hermes/config.yaml` under `mcp_servers`).
+   - **One-click installer**: `npx gexmonitor-connect` (supports Google Antigravity, Cursor, OpenAI Codex, OpenCode, Claude Code, and Hermes Agent).
+3. **Authentication**: Identity is handled via the remote server's OAuth 2.1 / dynamic client registration flow.
    - **Never** prompt the user to manually supply client IDs, client secrets, database passwords, Supabase keys, or bearer tokens.
 4. **Unsupported Agents**: If the host agent does not support Remote MCP servers, state this limitation clearly. Never fabricate tool responses.
 
@@ -49,7 +50,9 @@ Invoke GEX Monitor when the user asks about:
 
 ## Research Tool Surface
 
-GEX Monitor exposes exactly **9 canonical Research Tools**. Do not invent additional tools or parameters:
+GEX Monitor exposes **13 canonical Research Tools** across 4 domains (9 Options + 4 Futures / Cross-Market). Do not invent additional tools or parameters:
+
+### Options & Strategy Tools (9)
 
 | Tool | Purpose | Primary Inputs |
 | :--- | :--- | :--- |
@@ -63,6 +66,15 @@ GEX Monitor exposes exactly **9 canonical Research Tools**. Do not invent additi
 | `compare_market_structure`| Neutral side-by-side BTC vs. ETH comparison | `assets`: `["BTC", "ETH"]` |
 | `analyze_option_strategy` | Deterministic strategy quote payoff & Greeks | `asset`, `expiry`, `strategy_type`, `legs`, `user_target_price`? |
 
+### Perpetual Futures, Liquidation & On-Chain Tools (4)
+
+| Tool | Purpose | Primary Inputs |
+| :--- | :--- | :--- |
+| `get_futures_market_stats` | Four-venue aggregated OI, weighted funding, retail L/S & history | `coin`?: string (`"BTC"`), `include_history`?: boolean, `range`?: `"24h"` \| `"7d"` \| `"30d"` |
+| `get_hl_smart_money` | Hyperliquid smart-money net exposure, events & Top 30 real liq walls | `coin`?: string (`"BTC"`), `scope`?: `"all"` \| `"smart"`, `include_events`?: boolean, `events_limit`?: 1–50, `min_notional`?: number, `include_walls`?: boolean |
+| `get_liquidation_structure` | Top 20 estimated liquidation hotspots & observed forced liquidations | `symbol`?: string (`"BTCUSDT"`), `interval`?: `"15m"` \| `"1h"` \| `"4h"` \| `"1d"`, `range`?: `"24h"` \| `"3d"` \| `"7d"` \| `"30d"` |
+| `get_cross_market_oi` | Options OI vs. Futures OI ratio & perpetual derivatives regime | `asset`?: `"BTC"` \| `"ETH"` \| `"SOL"`, `range`?: `"latest"` \| `"30d"` |
+
 Detailed schemas, input parameters, and output contracts are documented in [references/tools.md](references/tools.md). The runtime MCP schema remains authoritative.
 
 ---
@@ -71,7 +83,7 @@ Detailed schemas, input parameters, and output contracts are documented in [refe
 
 Always select the smallest sufficient tool set for the user's inquiry:
 
-- *"What is BTC doing right now?"* → `get_market_snapshot`
+- *"What is BTC doing right now?"* → `get_market_snapshot` (+ `get_futures_market_stats` for cross-market view)
 - *"Where are the critical Gamma levels?"* → `get_gamma_snapshot`
 - *"Is volatility expensive or cheap?"* → `get_volatility_snapshot`
 - *"Are options traders buying calls or puts?"* → `get_options_flow`
@@ -80,8 +92,12 @@ Always select the smallest sufficient tool set for the user's inquiry:
 - *"Show me today's full market brief"* → `get_daily_observation`
 - *"How is BTC structure different from ETH?"* → `compare_market_structure`
 - *"Analyze a BTC 95k/105k bull call spread"* → `analyze_option_strategy`
+- *"How crowded are futures funding rates and OI?"* → `get_futures_market_stats`
+- *"What is Hyperliquid smart money doing / where are their liquidation walls?"* → `get_hl_smart_money`
+- *"Where are the main futures liquidation clusters / recent forced liquidations?"* → `get_liquidation_structure`
+- *"Compare options OI vs. futures OI leverage"* → `get_cross_market_oi`
 
-For multi-step inquiries, follow the structured sequences documented in [references/workflows.md](references/workflows.md).
+For multi-step and cross-market inquiries, follow the structured sequences documented in [references/workflows.md](references/workflows.md).
 
 ---
 
@@ -89,17 +105,17 @@ For multi-step inquiries, follow the structured sequences documented in [referen
 
 When synthesizing research, adhere strictly to GEX Monitor methodology:
 
-1. **Price Action Has Priority**: Market price movement supersedes model assumptions. If spot breaches a Wall, report the breakout rather than asserting the model is flawed.
+1. **Price Action Has Priority**: Market price movement supersedes model assumptions. If spot breaches a Wall or liquidation cluster, report the breakout rather than asserting the model is flawed.
 2. **Positive Gamma $\neq$ Bullish**: Positive Gamma dampens volatility and induces mean-reverting dealer hedging; it is never an unconditionally bullish directional signal. Negative Gamma amplifies moves in either direction.
-3. **Walls & Flip Are Sensitivity Zones**: Call Walls, Put Walls, and Gamma Flip levels mark dealer hedging sensitivity zones, never unconditional buy/sell signals or guaranteed support/resistance.
-4. **Aggression $\neq$ Open Interest Growth**: Taker buying must be distinguished from net open interest (OI) growth. High volume frequently reflects delta-neutral rebalancing or position liquidation.
-5. **Preserve Multi-Leg & Open/Close Evidence**: Multi-leg spread executions and open vs. close flags must be preserved. Never claim to know institutional "whale" intent or sentiment.
-6. **No Win-Rate Promises**: Never promise trading win-rates or profitability without complete live quotes, execution slippage models, and historical backtests.
-7. **Separate Analytical Layers**:
-   - **Observed Data**: Factual trade prints and exchange figures returned by tools.
-   - **Calculated Results**: Model-derived Net GEX, Greeks, and volatility surfaces.
+3. **Walls & Liquidation Clusters Are Sensitivity Zones**: Call Walls, Put Walls, Gamma Flip, and liquidation hotspots mark hedging or forced-flow sensitivity zones, never guaranteed support/resistance.
+4. **Distinguish Estimated Hotspots vs. Real On-Chain Walls vs. Observed Liquidations**: Never conflate modeled `get_liquidation_structure` hotspots (`estimated_oi_leverage_v1`) with actual Hyperliquid clearinghouse liquidation walls (`get_hl_smart_money`) or realized forced liquidation prints (`recent_liquidations`).
+5. **Aggression $\neq$ Open Interest Growth**: Taker buying must be distinguished from net open interest (OI) growth. High volume frequently reflects delta-neutral rebalancing or position liquidation.
+6. **Preserve Multi-Leg & Open/Close Evidence**: Multi-leg spread executions and open vs. close flags must be preserved. Never claim to know institutional "whale" intent or sentiment.
+7. **No Win-Rate Promises**: Never promise trading win-rates or profitability without complete live quotes, execution slippage models, and historical backtests.
+8. **Separate Analytical Layers**:
+   - **Observed Data**: Factual trade prints, exchange OI/funding, on-chain positions, and realized liquidations.
+   - **Calculated Results**: Model-derived Net GEX, Greeks, volatility surfaces, and estimated liquidation intensity.
    - **Conditional Inference**: Analytical scenarios contingent on specific mechanism triggers.
-8. **Adaptive Depth**: Simple factual inquiries prioritize a concise market glance; complex multi-leg or cross-asset requests expand into detailed structured analysis.
 9. **Timestamp Attribution**: Always disclose data observation time (`as_of`), quoting both UTC and Beijing Time (UTC+8), primary sources, and degradation flags (`partial` / `stale`).
 10. **Terminology Precision**: Use the term **"path"** (or in Chinese: **"路径"**). Never use the Chinese term **"剧本"**.
 
@@ -123,19 +139,19 @@ Inspect response metadata on every call:
 
 For broad, multi-tool market-structure requests, format responses into this standard research structure:
 
-1. **One-Sentence Conclusion**: High-level structural stance.
-2. **Current Structural Bias**: Operating regime (e.g., long vs. short dealer gamma, volatility state).
-3. **What Changed**: Shifts in levels, flow, or skew since recent sessions.
-4. **Key Levels / Zones**: Current spot, Gamma Flip, Call Wall, Put Wall, and distances.
-5. **Evidence**: Concrete supporting metrics from tools (flow turnover, VRP, whale trades).
-6. **What to Watch Next**: Catalysts, upcoming expiries, or volume nodes.
-7. **Invalidation Criteria**: Specific price levels or flow divergences that invalidate the structural view.
+1. **One-Sentence Conclusion**: High-level cross-market structural stance.
+2. **Current Structural Bias**: Dealer gamma regime, volatility state, and perpetual leverage/funding posture.
+3. **What Changed**: Shifts in levels, flow, OI, funding, or smart-money net delta.
+4. **Key Levels / Zones**: Spot, Gamma Flip, Call/Put Walls, estimated liquidation hotspots, and real Hyperliquid liquidation walls.
+5. **Evidence**: Concrete supporting metrics from tools (flow turnover, VRP, OI/funding, whale events).
+6. **What to Watch Next**: Catalysts, upcoming expiries, or leverage squeeze zones.
+7. **Invalidation Criteria**: Specific price levels or flow/OI divergences that invalidate the structural view.
 
 *Do not force this structured format onto simple, single-metric factual questions.*
 
 ### Language Policy
 - **English**: Respond in professional financial English.
-- **Chinese**: When queried in Chinese, respond primarily in Chinese while preserving standard industry terms in English (`Delta`, `Gamma`, `Vega`, `Theta`, `IV`, `RV`, `VRP`, `Skew`, `RR25`, `GEX`, `Net GEX`, `Call Wall`, `Put Wall`, `Max Pain`, `DTE`).
+- **Chinese**: When queried in Chinese, respond primarily in Chinese while preserving standard industry terms in English (`Delta`, `Gamma`, `Vega`, `Theta`, `IV`, `RV`, `VRP`, `Skew`, `RR25`, `GEX`, `Net GEX`, `Call Wall`, `Put Wall`, `Max Pain`, `DTE`, `OI`, `Funding Rate`).
 - Standard definitions are available in [references/terminology.md](references/terminology.md).
 
 ---
@@ -143,7 +159,7 @@ For broad, multi-tool market-structure requests, format responses into this stan
 ## Entitlement & Auth Failures
 
 If an MCP tool returns `UNAUTHORIZED` or `FORBIDDEN`:
-- Inform the user succintly that GEX Monitor PRO entitlement or authentication is required.
+- Inform the user succinctly that GEX Monitor PRO entitlement or authentication is required.
 - Do not make repeated automated retry attempts.
 - Do not attempt to bypass access restrictions or prompt the user for secret tokens.
 

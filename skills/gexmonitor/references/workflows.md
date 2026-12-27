@@ -1,40 +1,65 @@
 # GEX Monitor Multi-Tool Research Workflows
 
-To conduct rigorous market-structure research, agents should combine individual tools into structured analytical sequences. Avoid executing arbitrary tool combinations; use the smallest sufficient tool set for the user's objective.
+To conduct rigorous cross-market derivatives research, agents should combine individual tools into structured analytical sequences. Avoid executing arbitrary tool combinations; use the smallest sufficient tool set for the user's objective.
 
 ---
 
-## 1. Full Market Structure Analysis
+## 1. Full Cross-Market Structure Analysis (Options + Perpetual Futures)
 
-Comprehensive analysis of an asset's complete derivatives posture.
+Comprehensive analysis of an asset's complete options, perpetual futures, and on-chain positioning posture.
 
 ### Sequence
 ```
 1. get_market_snapshot
-   └── Establish baseline: Spot, Net GEX regime, distance to Flip and Walls
+   └── Establish baseline: Spot, Net GEX regime, distance to Flip and Call/Put Walls
 2. get_gamma_snapshot
-   └── Map strike concentrations: Major gamma clusters, wall thicknesses
-3. get_volatility_snapshot
-   └── Assess pricing environment: IV percentile, RV, VRP, 25d Skew
-4. get_options_flow (24h)
-   └── Inspect market momentum: Call vs. Put turnover, aggressive taker buying/selling
-5. get_whale_activity (24h)
-   └── Inspect institutional commitment: Block prints, OI opening vs. closing
-6. get_expiry_attribution (conditional: if near major weekly/monthly expiry)
-   └── Gauge maturity distribution: Pin risk, gamma cliff, roll weight
+   └── Map options strike concentrations: Major gamma clusters, wall thicknesses
+3. get_cross_market_oi
+   └── Compare Options OI vs. Futures OI weight and perpetual positioning regime
+4. get_liquidation_structure
+   └── Map estimated futures liquidation hotspots and observed forced liquidation totals
+5. get_hl_smart_money
+   └── Inspect Hyperliquid smart-money net exposure, 24h net delta, and real on-chain liq walls
+6. get_volatility_snapshot (optional/when vol pricing matters)
+   └── Assess IV percentile, RV, VRP, 25d/10d Skew
+7. get_options_flow / get_whale_activity (conditional: when checking active flow catalysts)
+   └── Inspect taker options aggression and institutional block prints
 ```
 
 ### Synthesis Guide
-- Check if spot is operating in positive (volatility-dampening) or negative (volatility-amplifying) gamma regime.
-- Compare options flow direction with current spot trend: Is spot advancing on aggressive call buying (organic tailwind) or diverging?
-- Determine if institutional whale prints are opening new directional risk (`confirmed_open`) or hedging existing books (`confirmed_close`).
-- Identify the primary invalidation level (typically the Gamma Flip or closest major Wall).
+- Check whether options dealer positioning (Positive vs. Negative Gamma) reinforces or dampens perpetual futures leverage risk.
+- Compare Options Call/Put Walls (`get_gamma_snapshot`) against estimated futures liquidation hotspots (`get_liquidation_structure`) and real Hyperliquid liquidation walls (`get_hl_smart_money`): overlapping levels create high-sensitivity confluence zones.
+- Check whether perpetual price action is driven by `long_build_up` / `short_build_up` vs. `short_covering` / `long_unwinding` (`get_cross_market_oi`).
+- Identify the primary invalidation level (typically Gamma Flip, closest major Wall, or dominant liquidation boundary).
 
 ---
 
-## 2. Breakout / Breakdown Research
+## 2. Perpetual Futures Leverage & Squeeze Risk Research
 
-Evaluate whether an impending or active price move through a key level has structural backing.
+Evaluate whether futures positioning is crowded and vulnerable to a long or short liquidation cascade.
+
+### Sequence
+```
+1. get_futures_market_stats (include_history: true, range: "7d")
+   └── Inspect 4-venue OI expansion, OI-weighted funding rate, and retail long/short bias
+2. get_cross_market_oi (range: "latest" or "30d")
+   └── Check funding Z-score, positioning regime, and Options vs. Futures OI balance
+3. get_liquidation_structure (range: "7d")
+   └── Locate peak estimated long/short liquidation zones and recent forced liquidations
+4. get_hl_smart_money (scope: "smart", include_walls: true)
+   └── Verify whether Hyperliquid smart money is leaning with or against retail, and locate real liq walls
+```
+
+### Analytical Objective
+- **Crowded Long Squeeze Vulnerability**: Rising OI + elevated positive funding Z-score + retail heavily long + dense downside liquidation hotspots beneath spot, especially if options dealers are in Negative Gamma (`get_market_snapshot`).
+- **Short Squeeze Vulnerability**: Negative funding + `short_build_up` + dense upside short liquidation clusters + Hyperliquid smart money net long or covering shorts.
+- **Rule**: Clearly separate **modeled liquidation intensity** (`get_liquidation_structure`) from **verifiable on-chain clearinghouse walls** (`get_hl_smart_money`) and **realized forced liquidations**.
+
+---
+
+## 3. Breakout / Breakdown Research
+
+Evaluate whether an impending or active price move through a key level has structural backing across options and futures.
 
 ### Sequence
 ```
@@ -42,21 +67,23 @@ Evaluate whether an impending or active price move through a key level has struc
    └── Identify distance from spot to Call Wall or Put Wall
 2. get_gamma_snapshot
    └── Quantify the gamma concentration at the breached level
-3. get_options_flow (1h or 4h)
-   └── Determine whether flow is actively chasing the move or fading it
-4. get_volatility_snapshot
+3. get_liquidation_structure
+   └── Check whether breaking the wall triggers a dense futures liquidation pocket
+4. get_options_flow (1h or 4h)
+   └── Determine whether options flow is actively chasing the move or fading it
+5. get_volatility_snapshot
    └── Inspect skew and IV: Is volatility expanding (momentum breakout) or compressing?
 ```
 
 ### Analytical Objective
-Determine whether price action is supported by structural positioning, volatility repricing, and aggressive flow:
-- **True Structural Breakout Profile**: Spot moves through a Wall while short-term flow shows aggressive taker call buying, IV expands, and positive skew steepens.
-- **Exhaustion / Reversal Setup**: Spot touches a Wall while flow weakens, IV fails to expand, and dealer positive gamma dampens upward acceleration.
-- **Rule**: Never assert certainty. State conditional paths: *"If flow continues to absorb the Call Wall and IV expands, the structure favors continuation toward [next major level]. If spot drops back below [wall], the move degrades into a failed test."*
+Determine whether price action is supported by structural positioning, volatility repricing, and forced-flow fuel:
+- **True Structural Breakout Profile**: Spot moves through a Wall into a futures liquidation pocket while short-term options flow shows aggressive taker buying and IV expands.
+- **Exhaustion / Reversal Setup**: Spot touches a Wall while flow weakens, IV fails to expand, and dealer positive gamma dampens acceleration.
+- **Rule**: Never assert certainty. State conditional paths: *"If flow continues to absorb the Call Wall and triggers upside short liquidations while IV expands, the structure favors continuation toward [next major level]. If spot drops back below [wall], the move degrades into a failed test."*
 
 ---
 
-## 3. Event & Expiry Research
+## 4. Event & Expiry Research
 
 Analyze market vulnerability and dealer positioning heading into major macro releases (CPI, FOMC) or monthly/quarterly contract settlement.
 
@@ -80,7 +107,7 @@ Analyze market vulnerability and dealer positioning heading into major macro rel
 
 ---
 
-## 4. Option Strategy Research
+## 5. Option Strategy Research
 
 Evaluate a proposed trading structure against live market quotes and prevailing market regime.
 
@@ -103,7 +130,7 @@ Evaluate a proposed trading structure against live market quotes and prevailing 
 
 ---
 
-## 5. "Why Is Today Different?" & Cross-Asset Analysis
+## 6. "Why Is Today Different?" & Cross-Asset Analysis
 
 Explain recent structural shifts or divergences between BTC and ETH.
 
@@ -115,13 +142,13 @@ Explain recent structural shifts or divergences between BTC and ETH.
    └── Directly align BTC and ETH across spot, gamma, IV, VRP, and flow metrics
 3. get_market_snapshot (for asset of interest)
    └── Measure exact intraday drift relative to the morning observation snapshot
-4. get_options_flow / get_whale_activity (selective drilldown)
-   └── Isolate the specific driver (e.g., massive institutional block trade or IV crush)
+4. get_futures_market_stats / get_hl_smart_money (selective drilldown)
+   └── Check whether perpetual OI, funding, or Hyperliquid smart-money delta drove the intraday shift
 ```
 
 ### Analytical Objective
 - Pinpoint exactly what changed between the morning baseline and current live conditions:
   - Did spot cross the Gamma Flip?
   - Did the Call Wall shift higher or lower?
+  - Did futures OI or Hyperliquid smart-money net delta shift sharply?
   - Did VRP collapse or spike?
-  - Did whale participants enter large closing transactions?

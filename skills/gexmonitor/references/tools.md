@@ -1,6 +1,6 @@
 # GEX Monitor Research Tools Reference
 
-GEX Monitor publishes exactly **9 canonical Research Tools** via its Remote MCP server. These tools provide factual, authenticated crypto options and derivatives market-structure data.
+GEX Monitor publishes **13 canonical Research Tools** via its Remote MCP server across four domains: 9 Options & Strategy tools and 4 Perpetual Futures, Liquidation & On-Chain Smart Money tools.
 
 > [!NOTE]
 > MCP tool schema is authoritative at runtime. Tool execution is strictly read-only and analytical. No trade execution capabilities exist.
@@ -36,7 +36,7 @@ Reads the current canonical spot price and core Gamma market structure for an as
 - "How close is BTC to its Call Wall?"
 
 ### Relation to Other Tools
-The foundational starting point for almost every workflow. Precedes `get_gamma_snapshot` for strike-level details or `get_volatility_snapshot` for pricing context.
+The foundational starting point for almost every workflow. Precedes `get_gamma_snapshot` for strike-level details or `get_futures_market_stats` for perpetual leverage context.
 
 ### Interpretation Caveats
 Walls are sensitivity zones and hedging inflection points, not guaranteed support or resistance. Distances are signed percentages from current spot.
@@ -72,7 +72,7 @@ Delivers a deep structural breakdown of dealer Gamma exposure across strikes, in
 - "Show me the strike-by-strike GEX distribution."
 
 ### Relation to Other Tools
-Expands upon `get_market_snapshot` with granular strike clusters. Supplies structural context for `get_options_flow` and `analyze_option_strategy`.
+Expands upon `get_market_snapshot` with granular strike clusters. Pairs naturally with `get_liquidation_structure` to check whether dealer walls align with futures liquidation clusters.
 
 ### Interpretation Caveats
 In a positive gamma regime, dealer rebalancing dampens market volatility (buying dips, selling rallies). In a negative gamma regime, dealer hedging amplifies spot momentum (selling breaks, buying rips).
@@ -173,7 +173,7 @@ Retrieves large institutional prints, block trades, and smart-money options posi
 - "Are institutional players opening new calls or closing puts?"
 
 ### Relation to Other Tools
-Validates whether gamma accumulation at key walls is driven by institutional opening orders or retail distribution.
+Validates whether gamma accumulation at key walls is driven by institutional opening orders or retail distribution. Compare against `get_hl_smart_money` to see whether on-chain perpetual whales share the same directional lean.
 
 ### Interpretation Caveats
 Large trades are frequently delta-hedged against perpetuals or spot. An `activity_status: "NO_WHALE_ACTIVITY"` indicates no qualifying prints occurred during the window—not a pipeline failure.
@@ -322,3 +322,146 @@ Should follow `get_volatility_snapshot` and `get_gamma_snapshot` to ensure the s
 
 ### Interpretation Caveats
 Purely deterministic quote-based calculation. Returns factual scenario models, not trade recommendations or probabilistic assurances.
+
+---
+
+## 10. `get_futures_market_stats`
+
+### Purpose
+Aggregates perpetual futures Open Interest (OI), 24h volume, OI-weighted funding rate, per-exchange breakdown (Binance, Bybit, OKX, Hyperliquid), retail long/short ratio, top coins by OI, and optional downsampled historical series.
+
+### Inputs
+```json
+{
+  "coin": "BTC",          // Optional ticker (default: "BTC", e.g. "BTC", "ETH", "SOL")
+  "include_history": false, // Optional boolean (default: false; up to 48 downsampled points)
+  "range": "24h"          // Optional: "24h" | "7d" | "30d" (default: "24h")
+}
+```
+
+### Outputs
+- `coin`, `bucket_ts`, `mark_px`: Target coin, snapshot timestamp, and reference mark price.
+- `total_oi_usd`, `total_volume_24h_usd`: Four-venue aggregated OI and 24h futures turnover.
+- `oi_change_24h_usd`, `oi_change_24h_pct`: 24-hour OI expansion or contraction.
+- `weighted_funding_rate`, `weighted_funding_rate_pct`: OI-weighted perpetual funding rate.
+- `by_exchange`: Per-venue breakdown (`open_interest_usd`, `oi_share_pct`, `volume_24h_usd`, `funding_rate`, `funding_rate_8h`, `mark_px`, `availability`).
+- `retail_long_short`: Account-level `long_short_ratio`, `long_account_pct`, `short_account_pct`.
+- `top_coins`: Top 10 coins ranked by aggregated OI.
+- `history` (when `include_history: true`): Downsampled time-series buckets (`bucket_ts`, `total_oi_usd`, `weighted_funding_rate_pct`, `mark_px`, `long_short_ratio`).
+
+### Typical User Questions
+- "How crowded are BTC perpetual funding rates and OI across exchanges?"
+- "Is futures OI expanding or unwinding over the last 7 days?"
+- "What is the current retail long/short ratio on ETH?"
+
+### Relation to Other Tools
+Primary perpetual-futures orientation tool. Pair with `get_cross_market_oi` for options vs. futures leverage comparison and `get_liquidation_structure` to see where crowded leverage sits.
+
+### Interpretation Caveats
+Elevated positive funding with rising OI signals crowded long leverage, not guaranteed reversal. Always verify whether price action is confirming or diverging from OI growth.
+
+---
+
+## 11. `get_hl_smart_money`
+
+### Purpose
+Inspects Hyperliquid on-chain whale and smart-money perpetual positioning, including net exposure, 24h net delta, liquidation proximity within 5%/10%, recent whale behavior events, and Top 30 real on-chain liquidation walls (derived from the Top 250 clearinghouse wall pool).
+
+### Inputs
+```json
+{
+  "coin": "BTC",          // Optional ticker (default: "BTC")
+  "scope": "all",         // Optional: "all" | "smart" (default: "all")
+  "include_events": true, // Optional boolean (default: true)
+  "events_limit": 20,     // Optional integer 1–50 (default: 20)
+  "min_notional": 100000, // Optional minimum notional filter (USD)
+  "include_walls": true   // Optional boolean (default: true)
+}
+```
+
+### Outputs
+- `current_exposure`: `long_notional`, `short_notional`, `net_notional`, `long_count`, `short_count`, `total_margin`, `long_upnl`, `short_upnl`, `tracked_wallets`, and liquidation exposure within 5%/10% (`liq_long_5pct`, `liq_short_5pct`, `liq_long_10pct`, `liq_short_10pct`).
+- `net_delta_24h`: 24-hour change in `net_notional`, `long_notional`, and `short_notional`.
+- `liquidation_proximity`: Summary of notional exposed within ±5% and ±10% of current price.
+- `events`: Recent on-chain whale actions (`event_id`, `ts`, `address`, `display_name`, `tier`, `side`, `prev_side`, `behavior_kind`, `prev_notional`, `next_notional`, `delta_notional`, `entry_px`, `liquidation_px`).
+- `liquidation_walls`: Top 30 real on-chain liquidation walls with exact clearinghouse liquidation price levels and notional exposure.
+
+### Typical User Questions
+- "Are Hyperliquid smart-money whales net long or net short BTC right now?"
+- "Where are the largest real on-chain liquidation walls on Hyperliquid?"
+- "Have Hyperliquid whales been flipping or reducing positions in the last 24h?"
+
+### Relation to Other Tools
+Complements `get_whale_activity` (options block trades) and `get_liquidation_structure` (modeled multi-venue hotspots) with verifiable on-chain perpetual positioning and real clearinghouse liquidation prices.
+
+### Interpretation Caveats
+On-chain Hyperliquid positions may represent one leg of a cross-venue basis or delta-hedged book. Treat real liquidation walls as verifiable forced-flow sensitivity zones, not guaranteed price magnets.
+
+---
+
+## 12. `get_liquidation_structure`
+
+### Purpose
+Returns modeled perpetual futures liquidation hotspots (Top 20 price bands), maximum long/short liquidation intensity levels, critical liquidation levels, and recent observed forced liquidation totals across venues.
+
+### Inputs
+```json
+{
+  "symbol": "BTCUSDT", // Optional symbol (default: "BTCUSDT", e.g. "ETHUSDT", "SOLUSDT")
+  "interval": "1h",    // Optional: "15m" | "1h" | "4h" | "1d" (default: "1h")
+  "range": "7d"        // Optional: "24h" | "3d" | "7d" | "30d" (default: "7d")
+}
+```
+
+### Outputs
+- `symbol`, `interval`, `range`, `current_price`: Query parameters and reference price.
+- `model`: `"estimated_oi_leverage_v1"`; `unit`: `"relative_intensity"`.
+- `max_long_liq`, `max_short_liq`: Peak estimated long and short liquidation price and relative intensity.
+- `critical_levels`: Up to 20 high-intensity price levels tagged by `side` (`"long"` | `"short"`).
+- `hotspots`: Top 20 price zones with `long_intensity`, `short_intensity`, and `total_intensity` (`hotspots_total`, `hotspots_truncated`).
+- `recent_liquidations`: Realized forced liquidation stream summary (`total_long_notional`, `total_short_notional`, `total_notional`, `long_count`, `short_count`, `total_count`, `max_single_notional`, `exchanges`, `coverage`, `is_complete`).
+- `venues_included`: List of contributing exchanges.
+
+### Typical User Questions
+- "Where are the main BTC futures liquidation clusters above and below spot?"
+- "How much long vs. short forced liquidation actually occurred recently?"
+- "Do futures liquidation hotspots overlap with the options Call Wall or Put Wall?"
+
+### Relation to Other Tools
+Directly pairs with `get_gamma_snapshot` (options hedging walls) and `get_hl_smart_money` (real Hyperliquid liquidation walls) to construct a unified cross-market key-level map.
+
+### Interpretation Caveats
+`hotspots` and `critical_levels` are **estimated relative intensity** (`estimated_oi_leverage_v1`), whereas `recent_liquidations` reflects **observed realized forced liquidations**. Always keep modeled estimates clearly separated from realized prints.
+
+---
+
+## 13. `get_cross_market_oi`
+
+### Purpose
+Compares Options Open Interest vs. Perpetual Futures Open Interest to measure cross-market leverage structure, paired with perpetual derivatives positioning regime (`long_build_up`, `short_build_up`, `long_unwinding`, `short_covering`), cross-exchange funding rates, and funding Z-scores.
+
+### Inputs
+```json
+{
+  "asset": "BTC",    // Optional: "BTC" | "ETH" | "SOL" (default: "BTC")
+  "range": "latest"  // Optional: "latest" | "30d" (default: "latest")
+}
+```
+
+### Outputs
+- `oi_snapshot`: `timestamp`, `spot_price`, `options_oi_usd`, `futures_oi_usd`, `ratio` (Options OI / Futures OI), `change_24h_pct`, `regime` (`"minimal"` | `"noticeable"` | `"elevated"`), `options_coverage_pct`, `futures_coverage_pct`.
+- `oi_history` (when `range: "30d"`): Up to 48 downsampled cross-market OI ratio data points.
+- `derivatives`:
+  - `regime`: `state` (`"long_build_up"` | `"short_build_up"` | `"long_unwinding"` | `"short_covering"`), `price_change_pct`, `oi_change_pct`, `funding_bias` (`"longs_paying"` | `"shorts_paying"` | `"neutral"`), `positioning_bias` (`"retail_more_long"` | `"whales_more_long"` | `"balanced"`).
+  - `funding`: `current_rate_pct`, `apr_pct`, `mean_pct`, `median_pct`, `std_pct`, `z_score`, `positive_pct`, `mark_price`, plus `cross_exchange` breakdown across Binance, Bybit, OKX, and Hyperliquid.
+
+### Typical User Questions
+- "Is options OI currently dominating futures OI for BTC?"
+- "What positioning regime is BTC perpetual in — long build-up or short covering?"
+- "How extreme is current funding rate relative to its historical Z-score?"
+
+### Relation to Other Tools
+Bridges the options domain (`get_market_snapshot`, `get_gamma_snapshot`) and the perpetual futures domain (`get_futures_market_stats`, `get_liquidation_structure`) in a single call.
+
+### Interpretation Caveats
+A higher Options/Futures OI ratio increases the likelihood that dealer options hedging (Gamma/Vanna/Charm) meaningfully influences spot behavior relative to pure perpetual leverage flows.
